@@ -26,10 +26,6 @@ export class CreateIndexTool implements Tool {
         description: "Whether the index should be clustered (default: false)",
         default: false
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName", "indexName", "columns"],
   } as any;

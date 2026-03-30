@@ -14,10 +14,6 @@ export class ListTableTool implements Tool {
         items: { type: "string" },
         minItems: 0
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: [],
   } as any;

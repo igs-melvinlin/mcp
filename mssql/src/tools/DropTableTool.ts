@@ -9,10 +9,6 @@ export class DropTableTool implements Tool {
     type: "object",
     properties: {
       tableName: { type: "string", description: "Name of the table to drop" },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName"],
   } as any;

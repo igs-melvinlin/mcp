@@ -66,10 +66,6 @@ IMPORTANT RULES:
           }
         ]
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName", "data"],
   } as any;

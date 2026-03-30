@@ -11,15 +11,11 @@ export class DescribeTableTool implements Tool {
     type: "object",
     properties: {
       tableName: { type: "string", description: "Name of the table to describe" },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName"],
   } as any;
 
-  async run(params: { tableName: string; database?: string }) {
+  async run(params: { tableName: string }) {
     try {
       const { tableName } = params;
       const request = getRequest();

@@ -21,10 +21,6 @@ export class CreateTableTool implements Tool {
           required: ["name", "type"]
         }
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName", "columns"],
   } as any;

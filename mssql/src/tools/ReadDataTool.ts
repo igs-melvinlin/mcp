@@ -13,10 +13,6 @@ export class ReadDataTool implements Tool {
         type: "string",
         description: "SQL SELECT query to execute (must start with SELECT and cannot contain destructive operations). Example: SELECT * FROM movies WHERE genre = 'comedy'"
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["query"],
   } as any;

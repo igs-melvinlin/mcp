@@ -20,10 +20,6 @@ export class UpdateDataTool implements Tool {
         type: "string",
         description: "WHERE clause to identify which records to update. Example: \"genre = 'comedy' AND created_date <= '2025-07-05'\""
       },
-      database: {
-        type: "string",
-        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
-      },
     },
     required: ["tableName", "updates", "whereClause"],
   } as any;

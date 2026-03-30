@@ -135,11 +135,34 @@ const server = new Server(
 );
 
 const isReadOnly = process.env.READONLY === "true";
+const isMultiDb = process.env.MULTI_DB?.toLowerCase() === "true";
+
+// In multi-database mode, inject the `database` parameter into every tool's inputSchema
+// so the AI Agent knows to ask the user which database to target.
+function withDatabaseParam(tools: any[]): any[] {
+  if (!isMultiDb) return tools;
+  return tools.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        database: {
+          type: "string",
+          description:
+            "要操作的資料庫名稱（必填）。若使用者未指定，請先詢問使用者要使用哪個資料庫，再呼叫此工具。",
+        },
+        ...tool.inputSchema.properties,
+      },
+    },
+  }));
+}
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: isReadOnly
-    ? [listTableTool, readDataTool, describeTableTool]
-    : [insertDataTool, readDataTool, describeTableTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool],
+  tools: withDatabaseParam(
+    isReadOnly
+      ? [listTableTool, readDataTool, describeTableTool]
+      : [insertDataTool, readDataTool, describeTableTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool]
+  ),
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -210,13 +233,27 @@ runServer().catch((error) => {
 });
 
 // Patch all tool handlers to ensure SQL connection before running.
-// Extracts the optional `database` parameter from tool args,
-// falling back to DATABASE_NAME env var.
+// - Single-DB mode (MULTI_DB unset or false): always connects to DATABASE_NAME.
+// - Multi-DB mode (MULTI_DB=true): requires the `database` parameter; returns an
+//   explicit error if omitted so the AI Agent knows to ask the user first.
 function wrapToolRun(tool: { run: (...args: any[]) => Promise<any> }) {
   const originalRun = tool.run.bind(tool);
   tool.run = async function (...args: any[]) {
-    const database = (args[0]?.database as string | undefined) || process.env.DATABASE_NAME!;
-    await ensureSqlConnection(database);
+    const database = args[0]?.database as string | undefined;
+
+    if (isMultiDb) {
+      if (!database) {
+        return {
+          success: false,
+          message:
+            "未指定資料庫。請詢問使用者要操作哪個資料庫，並在 database 參數中帶入資料庫名稱後重新呼叫。",
+        };
+      }
+      await ensureSqlConnection(database);
+    } else {
+      await ensureSqlConnection(process.env.DATABASE_NAME!);
+    }
+
     return originalRun(...args);
   };
 }
