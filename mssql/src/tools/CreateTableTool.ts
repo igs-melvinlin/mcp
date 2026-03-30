@@ -17,7 +17,7 @@ export class CreateTableTool implements Tool {
           type: "object",
           properties: {
             name: { type: "string", description: "Column name", minLength: 1 },
-            type: { type: "string", description: "SQL type and constraints, e.g. 'INT PRIMARY KEY', 'NVARCHAR(255) NOT NULL', 'DATETIME DEFAULT GETDATE()'", minLength: 1 },
+            type: { type: "string", description: "MSSQL type and constraints, e.g. 'NVARCHAR(255) NOT NULL'", minLength: 1 },
           },
           required: ["name", "type"],
         },

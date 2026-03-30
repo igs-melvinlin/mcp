@@ -11,7 +11,7 @@ export class DescribeTableTool implements Tool {
     type: "object",
     properties: {
       tableName: { type: "string", description: "Name of the table to describe", minLength: 1 },
-      schemaName: { type: "string", description: "Schema containing the table (e.g. 'dbo'). If omitted, returns columns from all schemas that have a table with this name.", minLength: 1 },
+      schemaName: { type: "string", description: "MSSQL schema name, e.g. 'dbo'. Omit to search all schemas.", minLength: 1 },
     },
     required: ["tableName"],
   } as any;

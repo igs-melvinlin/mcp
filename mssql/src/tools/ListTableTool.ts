@@ -10,7 +10,7 @@ export class ListTableTool implements Tool {
     properties: {
       schemas: {
         type: "array",
-        description: "Optional list of schema names to filter by, e.g. [\"dbo\", \"sales\"]. Omit to list all schemas.",
+        description: "MSSQL schema names to filter by, e.g. [\"dbo\"]. Omit for all.",
         items: { type: "string", minLength: 1, pattern: "^[A-Za-z0-9_]+$" },
       },
     },

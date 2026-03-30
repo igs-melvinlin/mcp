@@ -8,7 +8,7 @@ export class CreateIndexTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      schemaName: { type: "string", description: "Schema containing the table (e.g. 'dbo'). Defaults to 'dbo' if omitted.", minLength: 1 },
+      schemaName: { type: "string", description: "MSSQL schema name (default: dbo).", minLength: 1 },
       tableName: { type: "string", description: "Table to create the index on", minLength: 1 },
       indexName: { type: "string", description: "Name for the new index, e.g. 'IX_Users_Email'", minLength: 1 },
       columns: {
@@ -17,8 +17,8 @@ export class CreateIndexTool implements Tool {
         items: { type: "string", minLength: 1 },
         minItems: 1,
       },
-      isUnique: { type: "boolean", description: "Enforce uniqueness on the indexed columns (default: false)", default: false },
-      isClustered: { type: "boolean", description: "Create a clustered index instead of nonclustered (default: false)", default: false },
+      isUnique: { type: "boolean", description: "Unique index (default: false)", default: false },
+      isClustered: { type: "boolean", description: "Clustered index (default: false)", default: false },
     },
     required: ["tableName", "indexName", "columns"],
   } as any;

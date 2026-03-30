@@ -148,8 +148,7 @@ function withDatabaseParam(tools: any[]): any[] {
       properties: {
         database: {
           type: "string",
-          description:
-            "要操作的資料庫名稱（必填）。若使用者未指定，請先詢問使用者要使用哪個資料庫，再呼叫此工具。",
+          description: "目標 MSSQL 資料庫名稱。未指定請先詢問使用者。",
         },
         ...tool.inputSchema.properties,
       },

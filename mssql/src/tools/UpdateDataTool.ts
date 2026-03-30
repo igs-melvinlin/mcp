@@ -15,12 +15,12 @@ export class UpdateDataTool implements Tool {
       },
       updates: {
         type: "object",
-        description: "Column-value pairs to set, e.g. {\"status\": \"active\", \"updated_at\": \"2025-01-01\"}",
+        description: "Column-value pairs to set.",
         minProperties: 1,
       },
       whereClause: {
         type: "string",
-        description: "Condition identifying rows to update (without the WHERE keyword), e.g. \"id = 42\" or \"genre = 'comedy' AND active = 1\". Required — omitting would update all rows.",
+        description: "Filter condition without the WHERE keyword, e.g. \"id = 42\". Required.",
         minLength: 1,
       },
     },
