@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 
 export class CreateIndexTool implements Tool {
   [key: string]: any;
@@ -26,6 +26,10 @@ export class CreateIndexTool implements Tool {
         description: "Whether the index should be clustered (default: false)",
         default: false
       },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
+      },
     },
     required: ["tableName", "indexName", "columns"],
   } as any;
@@ -40,7 +44,7 @@ export class CreateIndexTool implements Tool {
       }
       const columnNames = columns.join(", ");
 
-      const request = new sql.Request();
+      const request = getRequest();
       const query = `CREATE ${indexType} INDEX ${indexName} ON ${schemaName}.${tableName} (${columnNames})`;
       await request.query(query);
       

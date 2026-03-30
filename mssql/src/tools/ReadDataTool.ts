@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 
 export class ReadDataTool implements Tool {
   [key: string]: any;
@@ -9,9 +9,13 @@ export class ReadDataTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      query: { 
-        type: "string", 
-        description: "SQL SELECT query to execute (must start with SELECT and cannot contain destructive operations). Example: SELECT * FROM movies WHERE genre = 'comedy'" 
+      query: {
+        type: "string",
+        description: "SQL SELECT query to execute (must start with SELECT and cannot contain destructive operations). Example: SELECT * FROM movies WHERE genre = 'comedy'"
+      },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
       },
     },
     required: ["query"],
@@ -222,7 +226,7 @@ export class ReadDataTool implements Tool {
       console.log(`Executing validated SELECT query: ${query.substring(0, 200)}${query.length > 200 ? '...' : ''}`);
 
       // Execute the query
-      const request = new sql.Request();
+      const request = getRequest();
       const result = await request.query(query);
       
       // Sanitize the result

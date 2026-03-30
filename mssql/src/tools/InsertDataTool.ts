@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 export class InsertDataTool implements Tool {
   [key: string]: any;
   name = "insert_data";
@@ -66,6 +66,10 @@ IMPORTANT RULES:
           }
         ]
       },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
+      },
     },
     required: ["tableName", "data"],
   } as any;
@@ -93,7 +97,7 @@ IMPORTANT RULES:
         }
       }
       const columns = firstRecordColumns.join(", ");
-      const request = new sql.Request();
+      const request = getRequest();
       if (isMultipleRecords) {
         // Multiple records insert using VALUES clause - works for 1 or more records
         const valueClauses: string[] = [];

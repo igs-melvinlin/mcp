@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 
 export class ListTableTool implements Tool {
   [key: string]: any;
@@ -8,13 +8,15 @@ export class ListTableTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      parameters: { 
-        type: "array", 
+      parameters: {
+        type: "array",
         description: "Schemas to filter by (optional)",
-        items: {
-          type: "string"
-        },
+        items: { type: "string" },
         minItems: 0
+      },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
       },
     },
     required: [],
@@ -23,7 +25,7 @@ export class ListTableTool implements Tool {
   async run(params: any) {
     try {
       const { parameters } = params;
-      const request = new sql.Request();
+      const request = getRequest();
       const schemaFilter = parameters && parameters.length > 0 ? `AND TABLE_SCHEMA IN (${parameters.map((p: string) => `'${p}'`).join(", ")})` : "";
       const query = `SELECT TABLE_SCHEMA + '.' + TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ${schemaFilter} ORDER BY TABLE_SCHEMA, TABLE_NAME`;
       const result = await request.query(query);

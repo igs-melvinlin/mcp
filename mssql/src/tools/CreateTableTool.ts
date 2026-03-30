@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 
 export class CreateTableTool implements Tool {
   [key: string]: any;
@@ -20,7 +20,11 @@ export class CreateTableTool implements Tool {
           },
           required: ["name", "type"]
         }
-      }
+      },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
+      },
     },
     required: ["tableName", "columns"],
   } as any;
@@ -33,7 +37,7 @@ export class CreateTableTool implements Tool {
       }
       const columnDefs = columns.map((col: any) => `[${col.name}] ${col.type}`).join(", ");
       const query = `CREATE TABLE [${tableName}] (${columnDefs})`;
-      await new sql.Request().query(query);
+      await getRequest().query(query);
       return {
         success: true,
         message: `Table '${tableName}' created successfully.`

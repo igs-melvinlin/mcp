@@ -1,5 +1,5 @@
-import sql from "mssql";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { getRequest } from "../db.js";
 
 export class DropTableTool implements Tool {
   [key: string]: any;
@@ -8,7 +8,11 @@ export class DropTableTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      tableName: { type: "string", description: "Name of the table to drop" }
+      tableName: { type: "string", description: "Name of the table to drop" },
+      database: {
+        type: "string",
+        description: "Target database name. Overrides the default DATABASE_NAME if provided.",
+      },
     },
     required: ["tableName"],
   } as any;
@@ -21,7 +25,7 @@ export class DropTableTool implements Tool {
         throw new Error("Invalid table name.");
       }
       const query = `DROP TABLE [${tableName}]`;
-      await new sql.Request().query(query);
+      await getRequest().query(query);
       return {
         success: true,
         message: `Table '${tableName}' dropped successfully.`

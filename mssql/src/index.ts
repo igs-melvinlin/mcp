@@ -18,14 +18,13 @@ import { CreateTableTool } from "./tools/CreateTableTool.js";
 import { CreateIndexTool } from "./tools/CreateIndexTool.js";
 import { ListTableTool } from "./tools/ListTableTool.js";
 import { DropTableTool } from "./tools/DropTableTool.js";
-import { DefaultAzureCredential, InteractiveBrowserCredential } from "@azure/identity";
 import { DescribeTableTool } from "./tools/DescribeTableTool.js";
+import { InteractiveBrowserCredential } from "@azure/identity";
+import { getPool, setPool, setActivePool, closePool } from "./db.js";
 
-// MSSQL Database connection configuration
-// const credential = new DefaultAzureCredential();
+dotenv.config();
 
-// Globals for connection and token reuse
-let globalSqlPool: sql.ConnectionPool | null = null;
+// Azure AD token is shared across all databases on the same server
 let globalAccessToken: string | null = null;
 let globalTokenExpiresOn: Date | null = null;
 
@@ -33,9 +32,10 @@ type SqlConfigResult =
   | { authType: 'sql'; config: sql.config }
   | { authType: 'azure'; config: sql.config; token: string; expiresOn: Date };
 
-// Function to create SQL config. Uses SQL Server auth (USER/PASSWORD) if provided,
+// Build SQL config for a specific database.
+// Uses SQL Server auth (DB_USER/DB_PASSWORD) if provided,
 // otherwise falls back to Azure AD interactive browser authentication.
-export async function createSqlConfig(): Promise<SqlConfigResult> {
+export async function createSqlConfig(database: string): Promise<SqlConfigResult> {
   const trustServerCertificate = process.env.TRUST_SERVER_CERTIFICATE?.toLowerCase() === 'true';
   const connectionTimeout = process.env.CONNECTION_TIMEOUT ? parseInt(process.env.CONNECTION_TIMEOUT, 10) : 30;
 
@@ -47,43 +47,77 @@ export async function createSqlConfig(): Promise<SqlConfigResult> {
       authType: 'sql',
       config: {
         server: process.env.SERVER_NAME!,
-        database: process.env.DATABASE_NAME!,
+        database,
         user: dbUser,
         password: dbPassword,
-        options: {
-          encrypt: true,
-          trustServerCertificate
-        },
+        options: { encrypt: true, trustServerCertificate },
         connectionTimeout: connectionTimeout * 1000,
       },
     };
   }
 
-  const credential = new InteractiveBrowserCredential({
-    redirectUri: 'http://localhost'
-  });
+  const credential = new InteractiveBrowserCredential({ redirectUri: 'http://localhost' });
   const accessToken = await credential.getToken('https://database.windows.net/.default');
 
   return {
     authType: 'azure',
     config: {
       server: process.env.SERVER_NAME!,
-      database: process.env.DATABASE_NAME!,
-      options: {
-        encrypt: true,
-        trustServerCertificate
-      },
+      database,
+      options: { encrypt: true, trustServerCertificate },
       authentication: {
         type: 'azure-active-directory-access-token',
-        options: {
-          token: accessToken?.token!,
-        },
+        options: { token: accessToken?.token! },
       },
       connectionTimeout: connectionTimeout * 1000,
     },
     token: accessToken?.token!,
-    expiresOn: accessToken?.expiresOnTimestamp ? new Date(accessToken.expiresOnTimestamp) : new Date(Date.now() + 30 * 60 * 1000)
+    expiresOn: accessToken?.expiresOnTimestamp
+      ? new Date(accessToken.expiresOnTimestamp)
+      : new Date(Date.now() + 30 * 60 * 1000),
   };
+}
+
+// Ensure a connection pool exists for the given database and set it as active.
+async function ensureSqlConnection(database: string): Promise<void> {
+  const usingSqlAuth = !!(process.env.DB_USER && process.env.DB_PASSWORD);
+  const existingPool = getPool(database);
+
+  if (usingSqlAuth && existingPool && existingPool.connected) {
+    setActivePool(existingPool);
+    return;
+  }
+
+  if (
+    !usingSqlAuth &&
+    existingPool &&
+    existingPool.connected &&
+    globalAccessToken &&
+    globalTokenExpiresOn &&
+    globalTokenExpiresOn > new Date(Date.now() + 2 * 60 * 1000)
+  ) {
+    setActivePool(existingPool);
+    return;
+  }
+
+  // Close stale pool for this database if exists
+  if (existingPool && existingPool.connected) {
+    await closePool(database);
+  }
+
+  const result = await createSqlConfig(database);
+
+  if (result.authType === 'azure') {
+    globalAccessToken = result.token;
+    globalTokenExpiresOn = result.expiresOn;
+  } else {
+    globalAccessToken = null;
+    globalTokenExpiresOn = null;
+  }
+
+  const pool = await sql.connect(result.config);
+  setPool(database, pool);
+  setActivePool(pool);
 }
 
 const updateDataTool = new UpdateDataTool();
@@ -96,26 +130,16 @@ const dropTableTool = new DropTableTool();
 const describeTableTool = new DescribeTableTool();
 
 const server = new Server(
-  {
-    name: "mssql-mcp-server",
-    version: "0.1.0",
-  },
-  {
-    capabilities: {
-      tools: {},
-    },
-  },
+  { name: "mssql-mcp-server", version: "0.1.0" },
+  { capabilities: { tools: {} } },
 );
 
-// Read READONLY env variable
 const isReadOnly = process.env.READONLY === "true";
-
-// Request handlers
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: isReadOnly
-    ? [listTableTool, readDataTool, describeTableTool] // todo: add searchDataTool to the list of tools available in readonly mode once implemented
-    : [insertDataTool, readDataTool, describeTableTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool], // add all new tools here
+    ? [listTableTool, readDataTool, describeTableTool]
+    : [insertDataTool, readDataTool, describeTableTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool],
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -151,7 +175,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             isError: true,
           };
         }
-        result = await describeTableTool.run(args as { tableName: string });
+        result = await describeTableTool.run(args as { tableName: string; database?: string });
         break;
       default:
         return {
@@ -170,7 +194,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
-// Server startup
 async function runServer() {
   try {
     const transport = new StdioServerTransport();
@@ -186,51 +209,14 @@ runServer().catch((error) => {
   process.exit(1);
 });
 
-// Connect to SQL only when handling a request
-
-async function ensureSqlConnection() {
-  const usingSqlAuth = !!(process.env.DB_USER && process.env.DB_PASSWORD);
-
-  // For SQL auth: reuse pool as long as it's connected (no token expiry)
-  if (usingSqlAuth && globalSqlPool && globalSqlPool.connected) {
-    return;
-  }
-
-  // For Azure AD auth: also check token expiry (2 min buffer)
-  if (
-    !usingSqlAuth &&
-    globalSqlPool &&
-    globalSqlPool.connected &&
-    globalAccessToken &&
-    globalTokenExpiresOn &&
-    globalTokenExpiresOn > new Date(Date.now() + 2 * 60 * 1000)
-  ) {
-    return;
-  }
-
-  const result = await createSqlConfig();
-
-  if (result.authType === 'azure') {
-    globalAccessToken = result.token;
-    globalTokenExpiresOn = result.expiresOn;
-  } else {
-    globalAccessToken = null;
-    globalTokenExpiresOn = null;
-  }
-
-  // Close old pool if exists
-  if (globalSqlPool && globalSqlPool.connected) {
-    await globalSqlPool.close();
-  }
-
-  globalSqlPool = await sql.connect(result.config);
-}
-
-// Patch all tool handlers to ensure SQL connection before running
+// Patch all tool handlers to ensure SQL connection before running.
+// Extracts the optional `database` parameter from tool args,
+// falling back to DATABASE_NAME env var.
 function wrapToolRun(tool: { run: (...args: any[]) => Promise<any> }) {
   const originalRun = tool.run.bind(tool);
   tool.run = async function (...args: any[]) {
-    await ensureSqlConnection();
+    const database = (args[0]?.database as string | undefined) || process.env.DATABASE_NAME!;
+    await ensureSqlConnection(database);
     return originalRun(...args);
   };
 }
