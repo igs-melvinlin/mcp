@@ -8,11 +8,10 @@ export class ListTableTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      parameters: {
+      schemas: {
         type: "array",
-        description: "Schemas to filter by (optional)",
-        items: { type: "string" },
-        minItems: 0
+        description: "Optional list of schema names to filter by, e.g. [\"dbo\", \"sales\"]. Omit to list all schemas.",
+        items: { type: "string", minLength: 1, pattern: "^[A-Za-z0-9_]+$" },
       },
     },
     required: [],
@@ -20,9 +19,14 @@ export class ListTableTool implements Tool {
 
   async run(params: any) {
     try {
-      const { parameters } = params;
+      const schemas: string[] | undefined = params.schemas ?? params.parameters; // backward compat
       const request = getRequest();
-      const schemaFilter = parameters && parameters.length > 0 ? `AND TABLE_SCHEMA IN (${parameters.map((p: string) => `'${p}'`).join(", ")})` : "";
+      let schemaFilter = "";
+      if (schemas && schemas.length > 0) {
+        const paramPlaceholders = schemas.map((_: string, i: number) => `@schema${i}`).join(", ");
+        schemas.forEach((s: string, i: number) => request.input(`schema${i}`, s));
+        schemaFilter = `AND TABLE_SCHEMA IN (${paramPlaceholders})`;
+      }
       const query = `SELECT TABLE_SCHEMA + '.' + TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ${schemaFilter} ORDER BY TABLE_SCHEMA, TABLE_NAME`;
       const result = await request.query(query);
       return {

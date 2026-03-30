@@ -8,17 +8,20 @@ export class UpdateDataTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      tableName: { 
-        type: "string", 
-        description: "Name of the table to update" 
+      tableName: {
+        type: "string",
+        description: "Name of the table to update",
+        minLength: 1,
       },
       updates: {
         type: "object",
-        description: "Key-value pairs of columns to update. Example: { 'status': 'active', 'last_updated': '2025-01-01' }",
+        description: "Column-value pairs to set, e.g. {\"status\": \"active\", \"updated_at\": \"2025-01-01\"}",
+        minProperties: 1,
       },
       whereClause: {
         type: "string",
-        description: "WHERE clause to identify which records to update. Example: \"genre = 'comedy' AND created_date <= '2025-07-05'\""
+        description: "Condition identifying rows to update (without the WHERE keyword), e.g. \"id = 42\" or \"genre = 'comedy' AND active = 1\". Required — omitting would update all rows.",
+        minLength: 1,
       },
     },
     required: ["tableName", "updates", "whereClause"],

@@ -11,7 +11,9 @@ export class ReadDataTool implements Tool {
     properties: {
       query: {
         type: "string",
-        description: "SQL SELECT query to execute (must start with SELECT and cannot contain destructive operations). Example: SELECT * FROM movies WHERE genre = 'comedy'"
+        description: "SQL SELECT query to execute. Must start with SELECT. Destructive keywords (DELETE, DROP, UPDATE, etc.) are prohibited. Results are capped at 10,000 records. Example: SELECT * FROM dbo.Movies WHERE genre = 'comedy'",
+        minLength: 1,
+        maxLength: 10000,
       },
     },
     required: ["query"],

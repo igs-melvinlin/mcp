@@ -8,7 +8,7 @@ export class DropTableTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      tableName: { type: "string", description: "Name of the table to drop" },
+      tableName: { type: "string", description: "Name of the table to drop. Must contain only letters, digits, and underscores.", minLength: 1, pattern: "^[A-Za-z0-9_]+$" },
     },
     required: ["tableName"],
   } as any;

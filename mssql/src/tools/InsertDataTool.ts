@@ -3,68 +3,29 @@ import { getRequest } from "../db.js";
 export class InsertDataTool implements Tool {
   [key: string]: any;
   name = "insert_data";
-  description = `Inserts data into an MSSQL Database table. Supports both single record insertion and multiple record insertion using standard SQL INSERT with VALUES clause.
-FORMAT EXAMPLES:
-Single Record Insert:
-{
-  "tableName": "Users",
-  "data": {
-    "name": "John Doe",
-    "email": "john@example.com",
-    "age": 30,
-    "isActive": true,
-    "createdDate": "2023-01-15"
-  }
-}
-Multiple Records Insert:
-{
-  "tableName": "Users", 
-  "data": [
-    {
-      "name": "John Doe",
-      "email": "john@example.com", 
-      "age": 30,
-      "isActive": true,
-      "createdDate": "2023-01-15"
-    },
-    {
-      "name": "Jane Smith",
-      "email": "jane@example.com",
-      "age": 25, 
-      "isActive": false,
-      "createdDate": "2023-01-16"
-    }
-  ]
-}
-GENERATED SQL FORMAT:
-- Single: INSERT INTO table (col1, col2) VALUES (@param1, @param2)
-- Multiple: INSERT INTO table (col1, col2) VALUES (@param1, @param2), (@param3, @param4), ...
-IMPORTANT RULES:
-- For single record: Use a single object for the 'data' field
-- For multiple records: Use an array of objects for the 'data' field
-- All objects in array must have identical column names
-- Column names must match the actual database table columns exactly
-- Values should match the expected data types (string, number, boolean, date)
-- Use proper date format for date columns (YYYY-MM-DD or ISO format)`;
+  description = "Inserts one or more records into an MSSQL table. Pass a single object for one record or an array of objects for bulk insert; all objects must have identical column names.";
   inputSchema = {
     type: "object",
     properties: {
-      tableName: { 
-        type: "string", 
-        description: "Name of the table to insert data into" 
+      tableName: {
+        type: "string",
+        description: "Target table name",
+        minLength: 1,
       },
-      data: { 
+      data: {
         oneOf: [
-          { 
-            type: "object", 
-            description: "Single record data object with column names as keys and values as the data to insert. Example: {\"name\": \"John\", \"age\": 30}" 
+          {
+            type: "object",
+            description: "Single record: column names as keys, e.g. {\"name\": \"Alice\", \"age\": 30}",
+            minProperties: 1,
           },
-          { 
-            type: "array", 
-            items: { type: "object" },
-            description: "Array of data objects for multiple record insertion. Each object must have identical column structure. Example: [{\"name\": \"John\", \"age\": 30}, {\"name\": \"Jane\", \"age\": 25}]" 
-          }
-        ]
+          {
+            type: "array",
+            description: "Multiple records: array of objects with identical column structure",
+            items: { type: "object", minProperties: 1 },
+            minItems: 1,
+          },
+        ],
       },
     },
     required: ["tableName", "data"],

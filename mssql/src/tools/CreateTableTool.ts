@@ -8,18 +8,19 @@ export class CreateTableTool implements Tool {
   inputSchema = {
     type: "object",
     properties: {
-      tableName: { type: "string", description: "Name of the table to create" },
+      tableName: { type: "string", description: "Name of the table to create", minLength: 1 },
       columns: {
         type: "array",
-        description: "Array of column definitions (e.g., [{ name: 'id', type: 'INT PRIMARY KEY' }, ...])",
+        description: "Column definitions",
+        minItems: 1,
         items: {
           type: "object",
           properties: {
-            name: { type: "string", description: "Column name" },
-            type: { type: "string", description: "SQL type and constraints (e.g., 'INT PRIMARY KEY', 'NVARCHAR(255) NOT NULL')" }
+            name: { type: "string", description: "Column name", minLength: 1 },
+            type: { type: "string", description: "SQL type and constraints, e.g. 'INT PRIMARY KEY', 'NVARCHAR(255) NOT NULL', 'DATETIME DEFAULT GETDATE()'", minLength: 1 },
           },
-          required: ["name", "type"]
-        }
+          required: ["name", "type"],
+        },
       },
     },
     required: ["tableName", "columns"],

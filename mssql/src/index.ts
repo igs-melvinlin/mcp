@@ -198,7 +198,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             isError: true,
           };
         }
-        result = await describeTableTool.run(args as { tableName: string; database?: string });
+        result = await describeTableTool.run(args as { tableName: string; schemaName?: string; database?: string });
         break;
       default:
         return {
