@@ -19,6 +19,8 @@ import { CreateIndexTool } from "./tools/CreateIndexTool.js";
 import { ListTableTool } from "./tools/ListTableTool.js";
 import { DropTableTool } from "./tools/DropTableTool.js";
 import { DescribeTableTool } from "./tools/DescribeTableTool.js";
+import { GetDefinitionTool } from "./tools/GetDefinitionTool.js";
+import { GetProcParamsTool } from "./tools/GetProcParamsTool.js";
 import { InteractiveBrowserCredential } from "@azure/identity";
 import { getPool, setPool, setActivePool, closePool } from "./db.js";
 
@@ -115,7 +117,7 @@ async function ensureSqlConnection(database: string): Promise<void> {
     globalTokenExpiresOn = null;
   }
 
-  const pool = await sql.connect(result.config);
+  const pool = await new sql.ConnectionPool(result.config).connect();
   setPool(database, pool);
   setActivePool(pool);
 }
@@ -128,6 +130,8 @@ const createIndexTool = new CreateIndexTool();
 const listTableTool = new ListTableTool();
 const dropTableTool = new DropTableTool();
 const describeTableTool = new DescribeTableTool();
+const getDefinitionTool = new GetDefinitionTool();
+const getProcParamsTool = new GetProcParamsTool();
 
 const server = new Server(
   { name: "mssql-mcp-server", version: "0.1.0" },
@@ -159,8 +163,8 @@ function withDatabaseParam(tools: any[]): any[] {
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: withDatabaseParam(
     isReadOnly
-      ? [listTableTool, readDataTool, describeTableTool]
-      : [insertDataTool, readDataTool, describeTableTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool]
+      ? [listTableTool, readDataTool, describeTableTool, getDefinitionTool, getProcParamsTool]
+      : [insertDataTool, readDataTool, describeTableTool, getDefinitionTool, getProcParamsTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool]
   ),
 }));
 
@@ -198,6 +202,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           };
         }
         result = await describeTableTool.run(args as { tableName: string; schemaName?: string; database?: string });
+        break;
+      case getProcParamsTool.name:
+        if (!args || typeof args.objectName !== "string") {
+          return {
+            content: [{ type: "text", text: `Missing or invalid 'objectName' argument for get_proc_params tool.` }],
+            isError: true,
+          };
+        }
+        result = await getProcParamsTool.run(args as { objectName: string; schemaName?: string; database?: string });
+        break;
+      case getDefinitionTool.name:
+        if (!args || typeof args.objectName !== "string") {
+          return {
+            content: [{ type: "text", text: `Missing or invalid 'objectName' argument for get_definition tool.` }],
+            isError: true,
+          };
+        }
+        result = await getDefinitionTool.run(args as { objectName: string; schemaName?: string; database?: string });
         break;
       default:
         return {
@@ -257,4 +279,4 @@ function wrapToolRun(tool: { run: (...args: any[]) => Promise<any> }) {
   };
 }
 
-[insertDataTool, readDataTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool, describeTableTool].forEach(wrapToolRun);
+[insertDataTool, readDataTool, updateDataTool, createTableTool, createIndexTool, dropTableTool, listTableTool, describeTableTool, getDefinitionTool, getProcParamsTool].forEach(wrapToolRun);
