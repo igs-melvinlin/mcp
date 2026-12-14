@@ -22,7 +22,8 @@ import { DropTableTool } from "./tools/DropTableTool.js";
 import { DescribeTableTool } from "./tools/DescribeTableTool.js";
 import { GetDefinitionTool } from "./tools/GetDefinitionTool.js";
 import { GetProcParamsTool } from "./tools/GetProcParamsTool.js";
-import { loadSource, readConnectionTimeoutMs, resolveTarget } from "./config.js";
+import { ListServersTool } from "./tools/ListServersTool.js";
+import { loadSource, readConnectionTimeoutMs, resolveTarget, Source } from "./config.js";
 import { createPools } from "./db.js";
 
 dotenv.config();
@@ -51,22 +52,47 @@ const dbTools: DbToolEntry[] = [
 
 const isReadOnly = process.env.READONLY === "true";
 const pools = createPools(readConnectionTimeoutMs(process.env));
-const source = loadSource(process.env);
+const loaded = loadSource(process.env, pools.closeServer);
+if ("error" in loaded) {
+  console.error(loaded.error);
+  process.exit(1);
+}
+const source: Source = loaded;
 
 // Inject the connection target parameters so the AI Agent knows to ask the user which one to use.
 function withTargetParams(tool: Tool): Tool {
-  if (!source.multiDb) return tool;
+  if (source.kind === "legacy") {
+    if (!source.multiDb) return tool;
+    return {
+      ...tool,
+      inputSchema: {
+        ...tool.inputSchema,
+        properties: {
+          database: {
+            type: "string",
+            description: "目標 MSSQL 資料庫名稱。未指定請先詢問使用者。",
+          },
+          ...tool.inputSchema.properties,
+        },
+      },
+    };
+  }
   return {
     ...tool,
     inputSchema: {
       ...tool.inputSchema,
       properties: {
+        server: {
+          type: "string",
+          description: "目標 SQL Server 名稱（list_servers 回傳的 name）。不確定要用哪一台時，先呼叫 list_servers 或詢問使用者。",
+        },
         database: {
           type: "string",
-          description: "目標 MSSQL 資料庫名稱。未指定請先詢問使用者。",
+          description: "目標 MSSQL 資料庫名稱。該 server 有預設資料庫時可省略；沒有時請先詢問使用者。",
         },
         ...tool.inputSchema.properties,
       },
+      required: ["server", ...((tool.inputSchema.required as string[] | undefined) ?? [])],
     },
   };
 }
@@ -94,6 +120,10 @@ const tools = new Map<string, { definition: Tool; call: (args: Record<string, un
 for (const entry of dbTools) {
   if (isReadOnly && !entry.readOnly) continue;
   tools.set(entry.tool.name, { definition: withTargetParams(entry.tool), call: (args) => runDbTool(entry, args) });
+}
+if (source.kind === "file") {
+  const listServersTool = new ListServersTool(source.registry);
+  tools.set(listServersTool.name, { definition: listServersTool, call: async () => jsonResult(await listServersTool.run()) });
 }
 
 const server = new Server(

@@ -19,6 +19,7 @@ interface Connection {
 }
 
 interface PoolEntry {
+  serverName: string;
   connecting: Promise<Connection>;
   connection?: Connection;
 }
@@ -76,7 +77,7 @@ export function createPools(connectionTimeoutMs: number) {
     if (existing && !(existing.connection && isStale(existing.connection))) return existing.connecting;
     if (existing) drop(key, existing);
 
-    const entry: PoolEntry = { connecting: connect(server, database, connectionTimeoutMs) };
+    const entry: PoolEntry = { serverName: server.name, connecting: connect(server, database, connectionTimeoutMs) };
     entries.set(key, entry);
     entry.connecting.then(
       (connection) => { entry.connection = connection; },
@@ -89,6 +90,11 @@ export function createPools(connectionTimeoutMs: number) {
     async run<T>(target: Target, fn: () => Promise<T>): Promise<T> {
       const { pool } = await acquire(target);
       return activePool.run(pool, fn);
+    },
+    closeServer(name: string): void {
+      for (const [key, entry] of entries) {
+        if (entry.serverName === name) drop(key, entry);
+      }
     },
   };
 }
