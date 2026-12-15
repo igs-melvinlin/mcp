@@ -24,6 +24,7 @@
 | `insert_data` | 新增單筆或多筆資料 |
 | `update_data` | 更新資料（需提供 WHERE 條件） |
 | `list_table` | 列出資料庫中的資料表 |
+| `list_databases` | 列出 server 上登入帳號可存取的使用者資料庫（不含系統資料庫） |
 | `describe_table` | 查看資料表欄位結構 |
 | `create_table` | 建立新資料表 |
 | `create_index` | 建立索引 |

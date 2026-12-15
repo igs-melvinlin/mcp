@@ -73,10 +73,20 @@ try {
   const legacyTools = (await legacy.listTools()).tools;
   assert.deepEqual(
     legacyTools.map((t) => t.name).sort(),
-    ["describe_table", "get_definition", "get_proc_params", "list_table", "read_data"],
-    "legacy READONLY lists exactly the five read tools",
+    ["describe_table", "get_definition", "get_proc_params", "list_databases", "list_table", "read_data"],
+    "legacy READONLY lists exactly the read tools",
   );
-  for (const tool of legacyTools) {
+  assert.equal(
+    legacyTools.find((t) => t.name === "list_databases").inputSchema.properties.database,
+    undefined,
+    "legacy list_databases takes no database param",
+  );
+  const legacyDatabases = await withDeadline(call(legacy, "list_databases"), 40000, "legacy list_databases without database");
+  assert.ok(
+    legacyDatabases.isError && !/database 參數/.test(legacyDatabases.text),
+    "legacy list_databases connects without a database param instead of asking for one",
+  );
+  for (const tool of legacyTools.filter((t) => t.name !== "list_databases")) {
     assert.ok(tool.inputSchema.properties.database, `legacy MULTI_DB tool ${tool.name} has a database param`);
     assert.equal(tool.inputSchema.properties.server, undefined, `legacy tool ${tool.name} has no server param`);
   }
@@ -97,7 +107,11 @@ try {
   assert.ok(fileTools.some((t) => t.name === "list_servers"), "file mode lists list_servers under READONLY");
   for (const tool of fileTools.filter((t) => t.name !== "list_servers")) {
     assert.ok(tool.inputSchema.required.includes("server"), `file mode tool ${tool.name} requires server`);
-    assert.ok(tool.inputSchema.properties.database, `file mode tool ${tool.name} has a database param`);
+    assert.equal(
+      tool.inputSchema.properties.database !== undefined,
+      tool.name !== "list_databases",
+      `file mode tool ${tool.name} has a database param unless it is list_databases`,
+    );
   }
 
   const listed = await call(hub, "list_servers");
@@ -123,6 +137,12 @@ try {
   const noDb = await call(hub, "list_table", { server: "beta" });
   assert.equal(noDb.json.success, false, "a server without default database needs the database param");
   assert.match(noDb.json.message, /beta/, "the missing-database message names the server");
+
+  const databasesNoDefault = await withDeadline(call(hub, "list_databases", { server: "beta" }), 20000, "list_databases on a server without default database");
+  assert.ok(
+    databasesNoDefault.isError && !/預設資料庫/.test(databasesNoDefault.text),
+    "list_databases needs no database even when the server has no default",
+  );
 
   const missingArg = await call(hub, "describe_table", { server: "alpha" });
   assert.ok(missingArg.isError && /tableName/.test(missingArg.text), "describe_table still validates tableName");
