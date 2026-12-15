@@ -37,6 +37,7 @@ The only place that reads connection settings from the environment.
 
 - `dbTools` is the single tool table: each entry has the tool, a `readOnly` flag, and optionally the argument that must be a string before connecting. `READONLY=true` drops non-read-only entries from both `tools/list` and `tools/call`.
 - Target parameters are injected into every tool's schema: `database` in legacy `MULTI_DB` mode; `server` (required) and `database` in file mode.
+- A `serverScoped` entry (`list_databases`) gets no `database` parameter; it connects to the server's default database, or `master` when there is none.
 - `list_servers` exists only in file mode.
 
 ### Tool pattern: `src/tools/*.ts`

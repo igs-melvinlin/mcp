@@ -165,10 +165,16 @@ function parseServers(raw: unknown): Registry {
 
 export type Resolution = { ok: true; target: Target } | { ok: false; message: string };
 
-export function resolveTarget(source: Source, args: Record<string, unknown>): Resolution {
+// A server-scoped tool reads server-wide catalog views, so any database the login can open will do.
+const SERVER_SCOPED_DATABASE = "master";
+
+export function resolveTarget(source: Source, args: Record<string, unknown>, serverScoped = false): Resolution {
   const requested = (key: string) => (typeof args[key] === "string" && args[key] !== "" ? (args[key] as string) : undefined);
 
   if (source.kind === "legacy") {
+    if (serverScoped) {
+      return { ok: true, target: { server: source.server, database: source.server.database ?? SERVER_SCOPED_DATABASE } };
+    }
     if (!source.multiDb) {
       return { ok: true, target: { server: source.server, database: source.server.database as string } };
     }
@@ -189,6 +195,9 @@ export function resolveTarget(source: Source, args: Record<string, unknown>): Re
   const server = lookup.registry.get(serverName);
   if (!server) {
     return { ok: false, message: `找不到 server「${serverName}」。可用的 server：${names}。` };
+  }
+  if (serverScoped) {
+    return { ok: true, target: { server, database: server.database ?? SERVER_SCOPED_DATABASE } };
   }
   const database = requested("database") ?? server.database;
   if (database === undefined) {

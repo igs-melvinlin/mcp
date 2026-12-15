@@ -22,6 +22,7 @@ import { DropTableTool } from "./tools/DropTableTool.js";
 import { DescribeTableTool } from "./tools/DescribeTableTool.js";
 import { GetDefinitionTool } from "./tools/GetDefinitionTool.js";
 import { GetProcParamsTool } from "./tools/GetProcParamsTool.js";
+import { ListDatabasesTool } from "./tools/ListDatabasesTool.js";
 import { ListServersTool } from "./tools/ListServersTool.js";
 import { loadSource, readConnectionTimeoutMs, resolveTarget, Source } from "./config.js";
 import { createPools } from "./db.js";
@@ -35,6 +36,8 @@ interface DbToolEntry {
   readOnly: boolean;
   // Argument that must be a string; checked before connecting.
   requiredString?: string;
+  // Works on the whole server, so it takes no `database` parameter.
+  serverScoped?: boolean;
 }
 
 const dbTools: DbToolEntry[] = [
@@ -48,6 +51,7 @@ const dbTools: DbToolEntry[] = [
   { tool: new CreateIndexTool(), readOnly: false },
   { tool: new DropTableTool(), readOnly: false },
   { tool: new ListTableTool(), readOnly: true },
+  { tool: new ListDatabasesTool(), readOnly: true, serverScoped: true },
 ];
 
 const isReadOnly = process.env.READONLY === "true";
@@ -60,9 +64,9 @@ if ("error" in loaded) {
 const source: Source = loaded;
 
 // Inject the connection target parameters so the AI Agent knows to ask the user which one to use.
-function withTargetParams(tool: Tool): Tool {
+function withTargetParams({ tool, serverScoped }: DbToolEntry): Tool {
   if (source.kind === "legacy") {
-    if (!source.multiDb) return tool;
+    if (!source.multiDb || serverScoped) return tool;
     return {
       ...tool,
       inputSchema: {
@@ -86,10 +90,14 @@ function withTargetParams(tool: Tool): Tool {
           type: "string",
           description: "目標 SQL Server 名稱（list_servers 回傳的 name）。不確定要用哪一台時，先呼叫 list_servers 或詢問使用者。",
         },
-        database: {
-          type: "string",
-          description: "目標 MSSQL 資料庫名稱。該 server 有預設資料庫時可省略；沒有時請先詢問使用者。",
-        },
+        ...(serverScoped
+          ? {}
+          : {
+              database: {
+                type: "string",
+                description: "目標 MSSQL 資料庫名稱（可用 list_databases 查詢）。該 server 有預設資料庫時可省略；沒有時請先詢問使用者。",
+              },
+            }),
         ...tool.inputSchema.properties,
       },
       required: ["server", ...((tool.inputSchema.required as string[] | undefined) ?? [])],
@@ -105,11 +113,11 @@ function errorResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
-async function runDbTool({ tool, requiredString }: DbToolEntry, args: Record<string, unknown>): Promise<CallToolResult> {
+async function runDbTool({ tool, requiredString, serverScoped }: DbToolEntry, args: Record<string, unknown>): Promise<CallToolResult> {
   if (requiredString && typeof args[requiredString] !== "string") {
     return errorResult(`Missing or invalid '${requiredString}' argument for ${tool.name} tool.`);
   }
-  const resolution = resolveTarget(source, args);
+  const resolution = resolveTarget(source, args, serverScoped);
   if (!resolution.ok) {
     return jsonResult({ success: false, message: resolution.message });
   }
@@ -119,7 +127,7 @@ async function runDbTool({ tool, requiredString }: DbToolEntry, args: Record<str
 const tools = new Map<string, { definition: Tool; call: (args: Record<string, unknown>) => Promise<CallToolResult> }>();
 for (const entry of dbTools) {
   if (isReadOnly && !entry.readOnly) continue;
-  tools.set(entry.tool.name, { definition: withTargetParams(entry.tool), call: (args) => runDbTool(entry, args) });
+  tools.set(entry.tool.name, { definition: withTargetParams(entry), call: (args) => runDbTool(entry, args) });
 }
 if (source.kind === "file") {
   const listServersTool = new ListServersTool(source.registry);
